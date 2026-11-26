@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- `import_from_mycloud` finds files whose names use another Unicode spelling or old encoding (NFD umlauts, Latin-1 bytes, mojibake like „WÃ¶lk“)
+
 ## 1.3.0
 - `write_folders`: optionally limit writing and moving to released iCloud folders
 - `import_from_mycloud`: copy a file from your network storage (`import_root`, mounted read-only) straight into iCloud – server-side, never overwrites, original untouched, size check after upload

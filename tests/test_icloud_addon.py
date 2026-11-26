@@ -9,6 +9,8 @@ import shutil; D="/tmp/ictest"; shutil.rmtree(D, ignore_errors=True); os.makedir
 WRITE=os.environ.get("TEST_WRITE","1")=="1"
 RESTRICT=os.environ.get("TEST_RESTRICT","0")=="1"
 os.makedirs(f"{D}/nas/Bestand/00_Eingang"); open(f"{D}/nas/Bestand/00_Eingang/Scan Mietvertrag.pdf","wb").write(b"%PDF-1.4 fake")
+open(os.fsencode(f"{D}/nas/Bestand/00_Eingang/")+"Schr.a. Wölk.pdf".encode("latin-1"),"wb").write(b"%PDF-1.4 umlaut")
+open(f"{D}/nas/Bestand/00_Eingang/"+"Bescheid Bo\u0308hm.pdf","wb").write(b"%PDF-1.4 nfd")
 os.makedirs(f"{D}/outside"); open(f"{D}/outside/geheim.txt","w").write("x"); os.symlink(f"{D}/outside", f"{D}/nas/link")
 json.dump({"apple_id":"user@example.com","language":LANG,"allow_write":WRITE,"client_key":"k"*40,"max_read_mb":5,
            "write_folders":["Dokumente/Steuer"] if RESTRICT else [],"import_root":f"{D}/nas"}, open(f"{D}/options.json","w"))
@@ -135,6 +137,8 @@ elif WRITE:
     check("importierte Datei vorhanden", call("file_info",path="Dokumente/Eingang/2026-11 Mietvertrag.pdf")["isError"] is False)
     check("Original bleibt", os.path.exists(f"{D}/nas/Bestand/00_Eingang/Scan Mietvertrag.pdf"))
     res=call("import_from_mycloud",source="Bestand/00_Eingang/Scan Mietvertrag.pdf",destination="Dokumente/Eingang",name="2026-11 Mietvertrag.pdf"); check("Import überschreibt nicht", res["isError"])
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Schr.a. WÃ¶lk.pdf",destination="Dokumente/Eingang"); check("Import Latin-1-Name per Mojibake", not res["isError"] and res["structuredContent"]["path"]=="Dokumente/Eingang/Schr.a. Wölk.pdf")
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Bescheid Böhm.pdf",destination="Dokumente/Eingang"); check("Import NFD-Name per NFC", not res["isError"] and res["structuredContent"]["size"]==12)
     res=call("import_from_mycloud",source="../outside/geheim.txt",destination="Dokumente"); check("Import '..' gesperrt", res["isError"])
     res=call("import_from_mycloud",source="link/geheim.txt",destination="Dokumente"); check("Import Symlink nach außen gesperrt", res["isError"])
     res=call("import_from_mycloud",source="Bestand/fehlt.pdf",destination="Dokumente"); check("Import fehlende Datei", res["isError"])

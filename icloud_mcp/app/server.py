@@ -26,7 +26,7 @@ import bootstrap
 from i18n import LANG, t
 from icloud import ICloud, ToolError
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 SERVER_NAME = "icloud-drive"
 SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 TEXT_EXT = {"txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "log", "yaml", "yml",
@@ -394,6 +394,57 @@ def t_move(source: str, destination: str, create_dirs: bool = True) -> dict:
     return {"ok": True, "source": "/".join(src_parts), "destination": dest_path}
 
 
+def _name_keys(name: str) -> set[str]:
+    """Comparison keys for file names on network storage: NFC, raw Latin-1 bytes
+    (surrogateescape) and UTF-8 mojibake ('WÃ¶lk' ↔ 'Wölk') all count as equal."""
+    import unicodedata
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        name = name.encode("utf-8", "surrogateescape").decode("latin-1")
+    keys = {unicodedata.normalize("NFC", name)}
+    try:
+        keys.add(unicodedata.normalize("NFC", name.encode("latin-1").decode("utf-8")))
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    return {k.casefold() for k in keys}
+
+
+def _clean_name(name: str) -> str:
+    """File name as proper NFC Unicode (raw Latin-1 bytes and mojibake repaired)."""
+    import unicodedata
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        name = name.encode("utf-8", "surrogateescape").decode("latin-1")
+    try:
+        name = name.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    return unicodedata.normalize("NFC", name)
+
+
+def _match_name(root: str, rel: str) -> str:
+    """Resolve rel folder by folder, ignoring Unicode spelling differences."""
+    cur = root
+    parts = [p for p in rel.split("/") if p not in ("", ".")]
+    for i, part in enumerate(parts):
+        cand = os.path.join(cur, part)
+        if os.path.lexists(cand):
+            cur = cand
+            continue
+        keys = _name_keys(part)
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            names = []
+        hit = next((n for n in names if _name_keys(n) & keys), None)
+        if hit is None:
+            return os.path.join(cur, *parts[i:])
+        cur = os.path.join(cur, hit)
+    return cur
+
+
 def _import_source(source: str) -> Path:
     root = OPTS["import_root"]
     if not root:
@@ -405,6 +456,8 @@ def _import_source(source: str) -> Path:
         raise ToolError("'..' is not allowed in paths.")
     real_root = os.path.realpath(root)
     full = os.path.realpath(os.path.join(real_root, rel))
+    if not os.path.exists(full):
+        full = os.path.realpath(_match_name(real_root, rel))
     if os.path.commonpath([full, real_root]) != real_root:
         raise ToolError("Path is outside the network folder.")
     if not os.path.isfile(full):
@@ -414,7 +467,7 @@ def _import_source(source: str) -> Path:
 
 def t_import_from_mycloud(source: str, destination: str, name: str = "", create_dirs: bool = True) -> dict:
     src = _import_source(source)
-    file_name = CLOUD.check_name(name or src.name)
+    file_name = CLOUD.check_name(name or _clean_name(src.name))
     dest = "/".join(CLOUD.parts(destination))
     _check_writable(dest)
     size = src.stat().st_size

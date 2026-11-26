@@ -24,6 +24,8 @@ If your Apple account uses **Advanced Data Protection (ADP)**, turn on **“Acce
    - `apple_id`: your Apple ID
    - `language`: `en` or `de`, for the sign-in page and notifications
    - `allow_write`: `true` if Claude may create, move and rename files (default `false`)
+   - `write_folders` (optional): limit writing and moving to these iCloud folders, e.g. `Documents/Rentals`. Empty = everywhere.
+   - `import_root` (optional): folder on your network storage that Claude may copy into iCloud, e.g. `/media/MyNAS/Archive` (mounted read-only)
    - `external_url`: your public HA address, e.g. `https://myhome.duckdns.org`
    - `client_key`: 100 random characters
 
@@ -56,6 +58,7 @@ Try it: *“What's in my iCloud Drive?”*
 | `write_file` | Create a new file (text or Base64; large files in chunks) – only with `allow_write` |
 | `make_dir` | Create folders – only with `allow_write` |
 | `move` | Move and/or rename – only with `allow_write` |
+| `import_from_mycloud` | Copy a file from `import_root` straight into iCloud, server-side – only with `allow_write` and `import_root` |
 
 Every write is logged to `/data/audit.log` and the app log.
 
@@ -76,6 +79,8 @@ Paths are relative to iCloud Drive, e.g. `Documents/Taxes/notice.pdf`. Case does
    - `apple_id`: deine Apple-ID
    - `language: de`
    - `allow_write: true`, wenn Claude Dateien anlegen, verschieben und umbenennen darf. Überschreiben und Löschen gehen nie.
+   - `write_folders` (optional): nur in diesen iCloud-Ordnern schreiben, z. B. `Documents/Vermietung`
+   - `import_root` (optional): Ordner auf dem Netzlaufwerk, aus dem Claude direkt nach iCloud kopieren darf
    - `external_url`: deine öffentliche HA-Adresse
    - `client_key`: 100 zufällige Zeichen
 2. **Home Assistant einmal neu starten**, wenn die Benachrichtigung „Neustart nötig“ erscheint.

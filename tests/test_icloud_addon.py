@@ -7,7 +7,11 @@ from datetime import datetime, timezone
 LANG=sys.argv[1] if len(sys.argv)>1 else "en"
 import shutil; D="/tmp/ictest"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
 WRITE=os.environ.get("TEST_WRITE","1")=="1"
-json.dump({"apple_id":"user@example.com","language":LANG,"allow_write":WRITE,"client_key":"k"*40,"max_read_mb":5}, open(f"{D}/options.json","w"))
+RESTRICT=os.environ.get("TEST_RESTRICT","0")=="1"
+os.makedirs(f"{D}/nas/Bestand/00_Eingang"); open(f"{D}/nas/Bestand/00_Eingang/Scan Mietvertrag.pdf","wb").write(b"%PDF-1.4 fake")
+os.makedirs(f"{D}/outside"); open(f"{D}/outside/geheim.txt","w").write("x"); os.symlink(f"{D}/outside", f"{D}/nas/link")
+json.dump({"apple_id":"user@example.com","language":LANG,"allow_write":WRITE,"client_key":"k"*40,"max_read_mb":5,
+           "write_folders":["Dokumente/Steuer"] if RESTRICT else [],"import_root":f"{D}/nas"}, open(f"{D}/options.json","w"))
 os.environ.update(ICLOUD_OPTIONS=f"{D}/options.json", ICLOUD_DATA=D, ICLOUD_SKIP_BOOTSTRAP="1",
                   ICLOUD_PORT="8199", ICLOUD_INGRESS_PORT="8198", ICLOUD_ALLOW_ANY_INGRESS="1")
 
@@ -86,15 +90,15 @@ def rpc(method,params=None,token=TOKEN):
     try:
         with urllib.request.urlopen(req) as r: return r.status,json.loads(r.read())
     except urllib.error.HTTPError as e: return e.code,None
-def call(name,**a):
-    s,r=rpc("tools/call",{"name":name,"arguments":a}); return r["result"]
+def call(_tool,**a):
+    s,r=rpc("tools/call",{"name":_tool,"arguments":a}); return r["result"]
 def ui(path,data=None):
     req=urllib.request.Request("http://127.0.0.1:8198/"+path,data=urllib.parse.urlencode(data).encode() if data is not None else None)
     with urllib.request.urlopen(req) as r: return r.read().decode()
 
 s,r=rpc("initialize",{"protocolVersion":"2025-06-18"}); check("initialize", r["result"]["serverInfo"]["title"]=="iCloud Drive")
 check("falsches Token 401", rpc("tools/list",token="x")[0]==401)
-check("Werkzeuganzahl", len(rpc("tools/list")[1]["result"]["tools"])==(11 if WRITE else 8))
+check("Werkzeuganzahl", len(rpc("tools/list")[1]["result"]["tools"])==(12 if WRITE else 8))
 res=call("list_dir"); check("ohne Login: Hinweis", res["isError"] and "sidebar" in res["content"][0]["text"])
 check("UI zeigt Passwortfeld", 'name="password"' in ui(""))
 L=lambda en,de: en if LANG=="en" else de
@@ -116,7 +120,24 @@ res=call("read_text",path="Groß.bin"); check("Größenlimit", res["isError"] an
 res=call("read_text",path="../x"); check("'..' gesperrt", res["isError"])
 res=call("read_text",path="Dokumente/fehlt.pdf"); check("fehlende Datei", res["isError"] and "does not exist" in res["content"][0]["text"])
 res=call("status"); check("status", res["structuredContent"]["authenticated"] is True)
-if WRITE:
+if WRITE and RESTRICT:
+    res=call("write_file",path="Dokumente/Neu.txt",content="x"); check("außerhalb Freigabe gesperrt", res["isError"] and "outside" in res["content"][0]["text"])
+    res=call("write_file",path="dokumente/steuer/2026/Notiz.txt",content="Hallo"); check("in Freigabe erlaubt (Groß/klein egal)", not res["isError"])
+    res=call("make_dir",path="Archiv"); check("make_dir außerhalb gesperrt", res["isError"])
+    res=call("move",source="Dokumente/Steuer/2026/Notiz.txt",destination="Dokumente"); check("move aus Freigabe heraus gesperrt", res["isError"])
+    res=call("move",source="Dokumente/Urlaub.jpg",destination="Dokumente/Steuer"); check("move von außen hinein gesperrt", res["isError"])
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Scan Mietvertrag.pdf",destination="Dokumente"); check("Import außerhalb Freigabe gesperrt", res["isError"])
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Scan Mietvertrag.pdf",destination="Dokumente/Steuer/2026"); check("Import in Freigabe", not res["isError"])
+    check("status zeigt Freigabe", "Dokumente/Steuer" in call("status")["structuredContent"]["write"])
+elif WRITE:
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Scan Mietvertrag.pdf",destination="Dokumente/Eingang",name="2026-11 Mietvertrag.pdf")
+    check("Import vom Netzlaufwerk", not res["isError"] and res["structuredContent"]["size"]==13)
+    check("importierte Datei vorhanden", call("file_info",path="Dokumente/Eingang/2026-11 Mietvertrag.pdf")["isError"] is False)
+    check("Original bleibt", os.path.exists(f"{D}/nas/Bestand/00_Eingang/Scan Mietvertrag.pdf"))
+    res=call("import_from_mycloud",source="Bestand/00_Eingang/Scan Mietvertrag.pdf",destination="Dokumente/Eingang",name="2026-11 Mietvertrag.pdf"); check("Import überschreibt nicht", res["isError"])
+    res=call("import_from_mycloud",source="../outside/geheim.txt",destination="Dokumente"); check("Import '..' gesperrt", res["isError"])
+    res=call("import_from_mycloud",source="link/geheim.txt",destination="Dokumente"); check("Import Symlink nach außen gesperrt", res["isError"])
+    res=call("import_from_mycloud",source="Bestand/fehlt.pdf",destination="Dokumente"); check("Import fehlende Datei", res["isError"])
     import base64 as b64
     res=call("write_file",path="Dokumente/Neu/Hallo.txt",content="Hallo Welt"); check("write_file + Ordner anlegen", not res["isError"])
     res=call("read_text",path="Dokumente/Neu/Hallo.txt"); check("geschriebene Datei lesbar", res["content"][0]["text"]=="Hallo Welt")

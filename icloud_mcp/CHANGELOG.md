@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+- `write_folders`: optionally limit writing and moving to released iCloud folders
+- `import_from_mycloud`: copy a file from your network storage (`import_root`, mounted read-only) straight into iCloud – server-side, never overwrites, original untouched, size check after upload
+
 ## 1.2.0
 - Optional write access (`allow_write`): `write_file` (new files, large files in chunks), `make_dir`, `move` (move/rename)
 - Overwriting and deleting stay impossible; every write is logged to `/data/audit.log`

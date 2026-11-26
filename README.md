@@ -15,7 +15,7 @@ Ask Claude things like *“Find my car insurance policy in iCloud and tell me wh
 - 🖼️ View scanned PDF pages and photos (including HEIC) as images
 - 🔐 Sign-in with Apple 2FA on a page in the HA sidebar. The password is never stored, only the trusted session.
 - 🔔 Home Assistant notification when Apple asks for a new confirmation (about every 2 months)
-- ✍️ Optional write access: create files and folders, move and rename. Overwriting and deleting are never possible, and every write is logged.
+- ✍️ Optional write access: create files and folders, move and rename, optionally limited to released folders. Copy files from your network storage straight into iCloud. Overwriting and deleting are never possible, and every write is logged.
 - 🛡️ Read-only by default. Reached through Home Assistant's existing HTTPS address via webhook and `x-api-key` header.
 - 🌍 Sign-in page and notifications in English or German
 
@@ -46,7 +46,7 @@ The app speaks the [Model Context Protocol](https://modelcontextprotocol.io). It
 
 Diese App gibt **Claude** Zugriff auf dein **iCloud Drive**. Sie läuft rund um die Uhr auf Home Assistant.
 
-- Claude kann lesen. Mit `allow_write: true` kann Claude außerdem Dateien anlegen, verschieben und umbenennen. Löschen und Überschreiben gehen nie.
+- Claude kann lesen. Mit `allow_write: true` kann Claude außerdem Dateien anlegen, verschieben und umbenennen, auf Wunsch nur in freigegebenen Ordnern (`write_folders`) und direkt vom Netzlaufwerk (`import_root`). Löschen und Überschreiben gehen nie.
 - Das Apple-Passwort wird nicht gespeichert.
 - Die Anmeldung mit 2FA-Code läuft über eine Seite in der HA-Seitenleiste.
 - Anmeldeseite und Benachrichtigungen gibt es auch auf Deutsch, über die Option `language: de`.

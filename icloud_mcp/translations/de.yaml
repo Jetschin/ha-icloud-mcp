@@ -8,6 +8,12 @@ configuration:
   allow_write:
     name: Schreiben erlauben
     description: Claude darf Dateien und Ordner anlegen sowie verschieben/umbenennen. Überschreiben und Löschen bleiben ausgeschlossen.
+  write_folders:
+    name: Ordner mit Schreibrecht
+    description: Optional. Nur in diese iCloud-Ordner darf Claude schreiben und verschieben, z. B. „Documents/Vermietung“. Leer = überall (wenn Schreibzugriff an ist).
+  import_root:
+    name: Netzlaufwerk-Ordner für den Import
+    description: Optional. Ordner auf dem Netzlaufwerk (nur lesend eingebunden), aus dem Claude Dateien direkt nach iCloud kopieren darf, z. B. /media/WDMycloud/Ablage. Leer = Import aus.
   external_url:
     name: Externe Home-Assistant-Adresse
     description: Öffentliche HTTPS-Adresse von Home Assistant, z. B. https://meinhaus.duckdns.org. Nur für die Anzeige der Connector-URL im Log.

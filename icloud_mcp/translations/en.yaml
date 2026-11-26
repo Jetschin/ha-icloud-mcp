@@ -8,6 +8,12 @@ configuration:
   allow_write:
     name: Allow writing
     description: Lets Claude create files and folders and move/rename items. Overwriting and deleting stay impossible.
+  write_folders:
+    name: Folders with write access
+    description: Optional. Claude may only write and move inside these iCloud folders, e.g. "Documents/Rentals". Empty = everywhere (when write access is on).
+  import_root:
+    name: Network folder for import
+    description: Optional. Folder on your network storage (mounted read-only) that Claude may copy straight into iCloud, e.g. /media/MyNAS/Archive. Empty = import off.
   external_url:
     name: External Home Assistant URL
     description: Public HTTPS address of Home Assistant, e.g. https://myhome.duckdns.org. Only used to print the connector URL in the log.

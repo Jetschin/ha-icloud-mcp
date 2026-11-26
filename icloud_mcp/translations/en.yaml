@@ -5,6 +5,9 @@ configuration:
   language:
     name: Language
     description: Language of the sign-in page and notifications (en/de).
+  allow_write:
+    name: Allow writing
+    description: Lets Claude create files and folders and move/rename items. Overwriting and deleting stay impossible.
   external_url:
     name: External Home Assistant URL
     description: Public HTTPS address of Home Assistant, e.g. https://myhome.duckdns.org. Only used to print the connector URL in the log.

@@ -233,3 +233,96 @@ class ICloud:
                 if buf.tell() > limit:
                     raise ToolError("File exceeds the read limit.")
             return buf.getvalue()
+
+    # ------------------------------------------------------------ write (optional)
+    BAD_CHARS = set('/\\:') | {chr(c) for c in range(32)}
+
+    def check_name(self, name: str) -> str:
+        name = unicodedata.normalize("NFC", (name or "").strip())
+        if not name or name in (".", "..") or any(ch in self.BAD_CHARS for ch in name):
+            raise ToolError(f"Invalid name: '{name}'.")
+        if len(name.encode()) > 255:
+            raise ToolError("Name is too long.")
+        return name
+
+    def _find(self, folder: Any, name: str, refresh: bool = False) -> Any | None:
+        kids = folder.get_children(force=refresh)
+        return next((c for c in kids if c.name == name), None) or \
+            next((c for c in kids if _nfc(c.name) == _nfc(name)), None)
+
+    def _invalidate(self) -> None:
+        self._root_at = 0.0
+
+    def ensure_folder(self, path: str, create: bool) -> Any:
+        """Return the folder node for path, creating missing folders if `create`."""
+        with self.lock:
+            node = self.node("")
+            for part in self.parts(path):
+                if node.type == "file":
+                    raise ToolError(f"'{node.name}' is a file, not a folder.")
+                hit = self._find(node, part)
+                if hit is None:
+                    if not create:
+                        raise ToolError(f"Folder '{part}' does not exist (create_dirs=true creates it).")
+                    node.mkdir(self.check_name(part))
+                    hit = self._find(node, part, refresh=True)
+                    if hit is None:
+                        raise ToolError(f"Could not create folder '{part}'.")
+                    self._invalidate()
+                node = hit
+            if node.type == "file":
+                raise ToolError(f"'{node.name}' is a file, not a folder.")
+            return node
+
+    def upload(self, folder: Any, name: str, data: bytes, tmp_dir: Path) -> Any:
+        """Upload a new file. Never overwrites an existing one."""
+        with self.lock:
+            name = self.check_name(name)
+            if self._find(folder, name, refresh=True) is not None:
+                raise ToolError(f"'{name}' already exists – overwriting is not allowed. "
+                                "Choose another name.")
+            work = tmp_dir / f"up-{time.monotonic_ns()}"
+            work.mkdir(parents=True, exist_ok=True)
+            try:
+                path = work / name
+                path.write_bytes(data)
+                with open(path, "rb") as fh:
+                    folder.upload(fh)
+            finally:
+                for f in work.glob("*"):
+                    f.unlink()
+                work.rmdir()
+            self._invalidate()
+            hit = None
+            for _ in range(5):  # iCloud needs a moment until the file is listed
+                hit = self._find(folder, name, refresh=True)
+                if hit is not None:
+                    break
+                time.sleep(1)
+            return hit
+
+    def move(self, node: Any, dest_folder: Any, new_name: str | None) -> Any:
+        """Move and/or rename. Never overwrites."""
+        with self.lock:
+            node_id = node.data.get("drivewsid")
+            same_folder = node.data.get("parentId") == dest_folder.data.get("drivewsid")
+            target_name = self.check_name(new_name or node.name)
+            existing = self._find(dest_folder, target_name, refresh=True)
+            if existing is not None and existing.data.get("drivewsid") != node_id:
+                raise ToolError(f"'{target_name}' already exists in the destination – "
+                                "overwriting is not allowed.")
+            if not same_folder:
+                node.connection.move_nodes_to_node([node], dest_folder)
+                moved = next((c for c in dest_folder.get_children(force=True)
+                              if c.data.get("drivewsid") == node_id), None)
+                if moved is None:
+                    raise ToolError("Move could not be verified.")
+                node = moved
+            if target_name != node.name:
+                node.rename(target_name)
+            self._invalidate()
+            result = next((c for c in dest_folder.get_children(force=True)
+                           if c.data.get("drivewsid") == node_id), None)
+            if result is None or result.name != target_name:
+                raise ToolError("Change could not be verified – please check with list_dir.")
+            return result

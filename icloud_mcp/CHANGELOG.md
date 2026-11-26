@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- Optional write access (`allow_write`): `write_file` (new files, large files in chunks), `make_dir`, `move` (move/rename)
+- Overwriting and deleting stay impossible; every write is logged to `/data/audit.log`
+
 ## 1.1.0
 - Standalone repository: https://github.com/Jetschin/ha-icloud-mcp
 - Sign-in page and notifications in English or German (option `language`)

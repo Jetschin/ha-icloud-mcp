@@ -1,6 +1,6 @@
 # iCloud MCP for Home Assistant
 
-Give **Claude** read access to your **iCloud Drive** – running 24/7 as a Home Assistant app. No Mac, no password stored, no port opened.
+Give **Claude** access to your **iCloud Drive** – running 24/7 as a Home Assistant app. No Mac, no password stored, no port opened.
 
 Ask Claude things like *“Find my car insurance policy in iCloud and tell me when it renews”* or *“Summarize the PDFs in Documents/Taxes/2025”*. This works in every Claude chat, in the mobile apps and in scheduled tasks.
 
@@ -15,7 +15,8 @@ Ask Claude things like *“Find my car insurance policy in iCloud and tell me wh
 - 🖼️ View scanned PDF pages and photos (including HEIC) as images
 - 🔐 Sign-in with Apple 2FA on a page in the HA sidebar. The password is never stored, only the trusted session.
 - 🔔 Home Assistant notification when Apple asks for a new confirmation (about every 2 months)
-- 🛡️ Read-only. Reached through Home Assistant's existing HTTPS address via webhook and `x-api-key` header.
+- ✍️ Optional write access: create files and folders, move and rename. Overwriting and deleting are never possible, and every write is logged.
+- 🛡️ Read-only by default. Reached through Home Assistant's existing HTTPS address via webhook and `x-api-key` header.
 - 🌍 Sign-in page and notifications in English or German
 
 ## Installation
@@ -37,15 +38,15 @@ The app speaks the [Model Context Protocol](https://modelcontextprotocol.io). It
 
 ## Limitations
 
-- Read-only for now. No uploads.
 - Pages/Numbers/Keynote files can't be read. Export them as PDF/Office.
 - Uses Apple's unofficial web API: an Apple change may break it until pyicloud is updated.
 - Hardware security keys are not supported, only 6-digit codes.
 
 ## Deutsch
 
-Diese App gibt **Claude** Lesezugriff auf dein **iCloud Drive**. Sie läuft rund um die Uhr auf Home Assistant.
+Diese App gibt **Claude** Zugriff auf dein **iCloud Drive**. Sie läuft rund um die Uhr auf Home Assistant.
 
+- Claude kann lesen. Mit `allow_write: true` kann Claude außerdem Dateien anlegen, verschieben und umbenennen. Löschen und Überschreiben gehen nie.
 - Das Apple-Passwort wird nicht gespeichert.
 - Die Anmeldung mit 2FA-Code läuft über eine Seite in der HA-Seitenleiste.
 - Anmeldeseite und Benachrichtigungen gibt es auch auf Deutsch, über die Option `language: de`.

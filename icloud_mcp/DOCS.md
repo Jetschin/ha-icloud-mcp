@@ -1,9 +1,10 @@
 # iCloud MCP
 
-A Claude connector with **read-only access to your iCloud Drive**, running 24/7 on Home Assistant. Once added in claude.ai it works in every Claude chat, in the mobile apps and in scheduled tasks.
+A Claude connector for **your iCloud Drive**, running 24/7 on Home Assistant. Once added in claude.ai it works in every Claude chat, in the mobile apps and in scheduled tasks.
 
 Claude can list folders, search files, read PDFs, Word, Excel and text files, and look at scans and photos (including HEIC).
-**Not possible:** changing, uploading, moving or deleting anything.
+With **`allow_write: true`** Claude can also create files and folders and move or rename items.
+**Never possible:** overwriting or deleting.
 
 > Deutsche Kurzanleitung weiter unten.
 
@@ -22,6 +23,7 @@ If your Apple account uses **Advanced Data Protection (ADP)**, turn on **“Acce
 1. In the configuration, set:
    - `apple_id`: your Apple ID
    - `language`: `en` or `de`, for the sign-in page and notifications
+   - `allow_write`: `true` if Claude may create, move and rename files (default `false`)
    - `external_url`: your public HA address, e.g. `https://myhome.duckdns.org`
    - `client_key`: 100 random characters
 
@@ -51,6 +53,11 @@ Try it: *“What's in my iCloud Drive?”*
 | `render_pdf_page`, `read_image` | Look at a scanned page or photo (incl. HEIC) as an image |
 | `read_bytes` | Raw content as Base64, e.g. to copy a file to another file connector |
 | `status` | Check the sign-in |
+| `write_file` | Create a new file (text or Base64; large files in chunks) – only with `allow_write` |
+| `make_dir` | Create folders – only with `allow_write` |
+| `move` | Move and/or rename – only with `allow_write` |
+
+Every write is logged to `/data/audit.log` and the app log.
 
 Paths are relative to iCloud Drive, e.g. `Documents/Taxes/notice.pdf`. Case does not matter.
 
@@ -68,6 +75,7 @@ Paths are relative to iCloud Drive, e.g. `Documents/Taxes/notice.pdf`. Case does
 1. **Konfiguration ausfüllen und App starten:**
    - `apple_id`: deine Apple-ID
    - `language: de`
+   - `allow_write: true`, wenn Claude Dateien anlegen, verschieben und umbenennen darf. Überschreiben und Löschen gehen nie.
    - `external_url`: deine öffentliche HA-Adresse
    - `client_key`: 100 zufällige Zeichen
 2. **Home Assistant einmal neu starten**, wenn die Benachrichtigung „Neustart nötig“ erscheint.

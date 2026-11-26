@@ -4,6 +4,8 @@ Give **Claude** read access to your **iCloud Drive** – running 24/7 as a Home 
 
 Ask Claude things like *“Find my car insurance policy in iCloud and tell me when it renews”* or *“Summarize the PDFs in Documents/Taxes/2025”*. This works in every Claude chat, in the mobile apps and in scheduled tasks.
 
+[![Support this project](https://img.shields.io/badge/Support-this%20project-ffdd00.svg)](https://paypal.me/jetschin)
+
 [![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJetschin%2Fha-icloud-mcp)
 
 ## Features
@@ -49,6 +51,14 @@ Diese App gibt **Claude** Lesezugriff auf dein **iCloud Drive**. Sie läuft rund
 - Anmeldeseite und Benachrichtigungen gibt es auch auf Deutsch, über die Option `language: de`.
 
 Die Anleitung steht im Reiter „Dokumentation“ der App.
+
+## Support
+
+If this app saves you time, a small thank-you is very welcome:
+
+[![Support this project](https://img.shields.io/badge/Support-this%20project-ffdd00.svg)](https://paypal.me/jetschin)
+
+Donation link: [paypal.me/jetschin](https://paypal.me/jetschin)
 
 ---
 

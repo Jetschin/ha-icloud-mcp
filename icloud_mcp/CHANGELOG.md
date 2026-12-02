@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.3
+- `move` only warns when a rename looks accidental: a folder moved into another folder under a new name, or a file whose extension changed or disappeared. Deliberate renames stay quiet
+
 ## 1.3.2
 - `search` can no longer exhaust the memory of a small host: only one search at a time, at most 150 folders (max 300) and 45 s (max 90 s) per search, and the scanned folder tree is released afterwards. A cut-off search says why (`stopped_by`)
 - `move` reports what happened (`action`: moved / renamed / moved_and_renamed) and warns when a missing destination folder turned the move into a rename

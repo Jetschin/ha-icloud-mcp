@@ -28,7 +28,7 @@ import bootstrap
 from i18n import LANG, t
 from icloud import ICloud, ToolError
 
-VERSION = "1.3.2"
+VERSION = "1.3.3"
 SERVER_NAME = "icloud-drive"
 SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 TEXT_EXT = {"txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "log", "yaml", "yml",
@@ -431,7 +431,12 @@ def t_move(source: str, destination: str, create_dirs: bool = True) -> dict:
     action = "moved_and_renamed" if moved and renamed else ("renamed" if renamed else "moved")
     audit("move", source="/".join(src_parts), destination=dest_path, result=action)
     res = {"ok": True, "action": action, "source": "/".join(src_parts), "destination": dest_path}
-    if renamed and new_name:
+    # Only warn when the rename looks accidental: a folder that ends up under a new name in
+    # another folder, or a file that lost/changed its extension (e.g. destination 'Archive').
+    suspicious = renamed and new_name and (
+        (_is_dir(result) and moved) or
+        (not _is_dir(result) and _ext(old_name) != _ext(result.name)))
+    if suspicious:
         res["note"] = (f"'{'/'.join(dst_parts)}' was not an existing folder, so the item was "
                        f"renamed to '{result.name}'. To move into a folder, it must already exist.")
     return res

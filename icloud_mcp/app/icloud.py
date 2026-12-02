@@ -253,6 +253,17 @@ class ICloud:
     def _invalidate(self) -> None:
         self._root_at = 0.0
 
+    def drop_cache(self) -> None:
+        """Forget the cached folder tree so its memory can be freed (e.g. after a search)."""
+        with self.lock:
+            self._root_at = 0.0
+            try:
+                drive = getattr(self._api, "_drive", None)  # no network call, unlike .drive
+                if drive is not None:
+                    drive._root = None  # noqa: SLF001 – pyicloud keeps the whole tree here
+            except Exception:  # noqa: BLE001
+                pass
+
     def ensure_folder(self, path: str, create: bool) -> Any:
         """Return the folder node for path, creating missing folders if `create`."""
         with self.lock:
@@ -306,7 +317,8 @@ class ICloud:
         with self.lock:
             node_id = node.data.get("drivewsid")
             same_folder = node.data.get("parentId") == dest_folder.data.get("drivewsid")
-            target_name = self.check_name(new_name or node.name)
+            # only a *new* name must be valid; an existing one (e.g. "Safari 22:17.pdf") may stay
+            target_name = self.check_name(new_name) if new_name else node.name
             existing = self._find(dest_folder, target_name, refresh=True)
             if existing is not None and existing.data.get("drivewsid") != node_id:
                 raise ToolError(f"'{target_name}' already exists in the destination – "

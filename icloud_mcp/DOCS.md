@@ -50,7 +50,7 @@ Try it: *“What's in my iCloud Drive?”*
 
 | Tool | Purpose |
 |---|---|
-| `list_dir`, `search`, `file_info` | List folders, search by name or glob (`*.pdf`), metadata |
+| `list_dir`, `search`, `file_info` | List folders, search by name or glob (`*.pdf`; one search at a time, max. 300 folders / 90 s), metadata |
 | `read_text` | Read PDF (text layer), Word, Excel, text/CSV |
 | `render_pdf_page`, `read_image` | Look at a scanned page or photo (incl. HEIC) as an image |
 | `read_bytes` | Raw content as Base64, e.g. to copy a file to another file connector |

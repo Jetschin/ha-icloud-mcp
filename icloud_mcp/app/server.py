@@ -16,6 +16,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -26,7 +28,7 @@ import bootstrap
 from i18n import LANG, t
 from icloud import ICloud, ToolError
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 SERVER_NAME = "icloud-drive"
 SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 TEXT_EXT = {"txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "log", "yaml", "yml",
@@ -126,35 +128,67 @@ def t_list_dir(path: str = "", max_entries: int = 500) -> dict:
             "truncated": len(kids) > max_entries, "entries": items}
 
 
-def t_search(query: str, path: str = "", max_results: int = 100, max_folders: int = 400) -> dict:
+SEARCH_LOCK = threading.Lock()      # only one search at a time
+SEARCH_MAX_FOLDERS = 300             # hard caps protect a small host (e.g. 4 GB HA Green)
+SEARCH_MAX_SECONDS = 90
+SEARCH_MAX_RESULTS = 200
+
+
+def t_search(query: str, path: str = "", max_results: int = 100, max_folders: int = 150,
+             max_seconds: int = 45) -> dict:
     import fnmatch
     q = query.strip()
     if not q:
         raise ToolError("Search term missing.")
-    glob = any(ch in q for ch in "*?[")
-    ql = q.casefold()
-    start = CLOUD.node(path)
-    if not _is_dir(start):
-        raise ToolError(f"'{path}' is not a folder.")
-    queue = [("/".join(CLOUD.parts(path)), start)]
-    hits, scanned = [], 0
-    while queue and len(hits) < max_results and scanned < max_folders:
-        base, folder = queue.pop(0)
-        scanned += 1
-        try:
-            kids = CLOUD.children(folder, refresh=False)
-        except Exception:  # noqa: BLE001
-            continue
-        for c in kids:
-            full = f"{base}/{c.name}" if base else c.name
-            name = c.name.casefold()
-            if (fnmatch.fnmatch(name, ql) if glob else ql in name):
-                hits.append(entry(c, full))
-                if len(hits) >= max_results:
-                    break
-            if _is_dir(c):
-                queue.append((full, c))
-    return {"results": hits, "folders_scanned": scanned, "complete": not queue}
+    max_results = max(1, min(int(max_results), SEARCH_MAX_RESULTS))
+    max_folders = max(1, min(int(max_folders), SEARCH_MAX_FOLDERS))
+    max_seconds = max(1, min(int(max_seconds), SEARCH_MAX_SECONDS))
+    if not SEARCH_LOCK.acquire(blocking=False):
+        raise ToolError("Another search is still running. Wait for it to finish, or use list_dir "
+                        "on a narrower folder instead.")
+    try:
+        glob = any(ch in q for ch in "*?[")
+        ql = q.casefold()
+        start = CLOUD.node(path)
+        if not _is_dir(start):
+            raise ToolError(f"'{path}' is not a folder.")
+        deadline = time.monotonic() + max_seconds
+        queue = [("/".join(CLOUD.parts(path)), start)]
+        hits, scanned, stopped = [], 0, ""
+        while queue:
+            if len(hits) >= max_results:
+                stopped = "max_results"
+                break
+            if scanned >= max_folders:
+                stopped = "max_folders"
+                break
+            if time.monotonic() > deadline:
+                stopped = "max_seconds"
+                break
+            base, folder = queue.pop(0)
+            scanned += 1
+            try:
+                kids = CLOUD.children(folder, refresh=False)
+            except Exception:  # noqa: BLE001
+                continue
+            for c in kids:
+                full = f"{base}/{c.name}" if base else c.name
+                name = c.name.casefold()
+                if (fnmatch.fnmatch(name, ql) if glob else ql in name):
+                    hits.append(entry(c, full))
+                    if len(hits) >= max_results:
+                        break
+                if _is_dir(c):
+                    queue.append((full, c))
+        res = {"results": hits, "folders_scanned": scanned, "complete": not queue}
+        if queue:
+            res["stopped_by"] = stopped or "max_results"
+            res["hint"] = "Search was cut off. Narrow it with 'path' to a sub-folder."
+        return res
+    finally:
+        queue = None  # drop references to the scanned folder tree
+        CLOUD.drop_cache()
+        SEARCH_LOCK.release()
 
 
 def t_file_info(path: str) -> dict:
@@ -388,10 +422,19 @@ def t_move(source: str, destination: str, create_dirs: bool = True) -> dict:
             new_name = dst_parts[-1]
     if _is_dir(node) and "/".join(dst_parts).casefold().startswith("/".join(src_parts).casefold() + "/"):
         raise ToolError("A folder cannot be moved into itself.")
+    old_parent = node.data.get("parentId")
+    old_name = node.name
     result = CLOUD.move(node, dest_folder, new_name)
     dest_path = "/".join(dst_parts) if new_name else _join("/".join(dst_parts), result.name)
-    audit("move", source="/".join(src_parts), destination=dest_path)
-    return {"ok": True, "source": "/".join(src_parts), "destination": dest_path}
+    moved = old_parent != dest_folder.data.get("drivewsid")
+    renamed = result.name != old_name
+    action = "moved_and_renamed" if moved and renamed else ("renamed" if renamed else "moved")
+    audit("move", source="/".join(src_parts), destination=dest_path, result=action)
+    res = {"ok": True, "action": action, "source": "/".join(src_parts), "destination": dest_path}
+    if renamed and new_name:
+        res["note"] = (f"'{'/'.join(dst_parts)}' was not an existing folder, so the item was "
+                       f"renamed to '{result.name}'. To move into a folder, it must already exist.")
+    return res
 
 
 def _name_keys(name: str) -> set[str]:
@@ -509,9 +552,11 @@ TOOLS = {
     "list_dir": (t_list_dir, "List a folder in iCloud Drive (name, type, size, modification date).",
                  {"path": {**S, "description": PATH_HINT}, "max_entries": I}, []),
     "search": (t_search, "Search files/folders in iCloud Drive recursively by name part or glob (e.g. '*.pdf'). "
-               "Scans at most max_folders folders.",
+               "Slow (one request per folder): prefer list_dir, and always narrow 'path' to a sub-folder. "
+               "Only one search runs at a time; it stops after max_folders (default 150, max 300) folders "
+               "or max_seconds (default 45, max 90). Do not run searches in parallel.",
                {"query": S, "path": {**S, "description": PATH_HINT}, "max_results": I,
-                "max_folders": I}, ["query"]),
+                "max_folders": I, "max_seconds": I}, ["query"]),
     "file_info": (t_file_info, "Metadata of a file or folder (size, dates).",
                   {"path": {**S, "description": PATH_HINT}}, ["path"]),
     "read_text": (t_read_text, "Read the text of a file: PDF (text layer, page range selectable), "
@@ -542,7 +587,9 @@ WRITE_TOOLS = {
     "make_dir": (t_make_dir, "Create a folder in iCloud Drive (including missing parent folders).",
                  {"path": {**S, "description": PATH_HINT}}, ["path"]),
     "move": (t_move, "Move and/or rename a file or folder. If the destination is an existing folder, "
-             "the item is moved into it. Never overwrites. Deleting is not possible.",
+             "the item is moved into it; otherwise the last part of destination becomes the NEW NAME "
+             "(check 'action' in the result: moved / renamed / moved_and_renamed). "
+             "Never overwrites. Deleting is not possible.",
              {"source": S, "destination": S, "create_dirs": B}, ["source", "destination"]),
 }
 WRITE_TOOLS["import_from_mycloud"] = (

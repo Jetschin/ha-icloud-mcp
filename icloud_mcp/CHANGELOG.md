@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+- `search` can no longer exhaust the memory of a small host: only one search at a time, at most 150 folders (max 300) and 45 s (max 90 s) per search, and the scanned folder tree is released afterwards. A cut-off search says why (`stopped_by`)
+- `move` reports what happened (`action`: moved / renamed / moved_and_renamed) and warns when a missing destination folder turned the move into a rename
+- `move` can move items whose current name contains characters like `:` as long as they keep their name
+
 ## 1.3.1
 - `import_from_mycloud` finds files whose names use another Unicode spelling or old encoding (NFD umlauts, Latin-1 bytes, mojibake like „WÃ¶lk“)
 
